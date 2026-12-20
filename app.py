@@ -643,6 +643,28 @@ window.addEventListener("message",function(e){
   if(typeof a.target==="string"&&a.target!==target){target=a.target;reset();}
   fit();
 });
+// Streamlit has page-level shortcuts (C = clear caches, R = rerun). If the text box is not focused,
+// capture printable keys, stop the shortcut, and type them into the arena instead.
+function grab(e){
+  try{
+    var fe=window.frameElement;
+    if(fe&&!fe.isConnected){window.parent.removeEventListener("keydown",grab,true);return;}
+    if(finished||sent||e.ctrlKey||e.metaKey||e.altKey||!e.key||e.key.length!==1)return;
+    var a=window.parent.document.activeElement,tag=a?String(a.tagName).toLowerCase():"";
+    if(tag==="input"||tag==="textarea"||tag==="select"||tag==="iframe"||(a&&a.isContentEditable))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    inp.focus();
+    inp.value+=e.key;
+    inp.dispatchEvent(new InputEvent("input",{data:e.key,inputType:"insertText"}));
+    var id=keyId(e);light(id,true);setTimeout(function(){light(id,false);},120);
+    try{if(window.parent.__knaiFlash){window.parent.__knaiFlash(e.key,e);}}catch(_){}
+  }catch(_){}
+}
+try{
+  if(window.parent.__knaiGrab){window.parent.removeEventListener("keydown",window.parent.__knaiGrab,true);}
+  window.parent.__knaiGrab=grab;window.parent.addEventListener("keydown",grab,true);
+}catch(_){}
+setTimeout(function(){try{window.focus();inp.focus({preventScroll:true});}catch(_){}},200);
 buildKb();paint();
 post({type:"streamlit:componentReady",apiVersion:1});
 fit();
