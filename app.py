@@ -266,18 +266,58 @@ def learn() -> None:
     progress = load_learning_progress()
     completed = sum(1 for x in progress.values() if x.get("completed"))
     st.progress(completed / len(LESSONS), text=f"{completed} of {len(LESSONS)} lessons completed")
+
     weak = weakness_report(frame())
     combos = weakness_combinations()
     if weak or combos:
         with st.container(border=True):
             st.markdown("**Your current practice focus**")
-            if weak: st.write("Weak characters: " + " · ".join(f"`{ch}` ({n})" for ch, n in weak[:6]))
-            if combos: st.write("Repeated character combinations: " + " · ".join(f"`{seq}` ({n})" for seq, n in combos[:4]))
+            if weak:
+                st.write("Weak characters: " + " · ".join(f"`{ch}` ({n})" for ch, n in weak[:6]))
+            if combos:
+                st.write("Repeated character combinations: " + " · ".join(f"`{seq}` ({n})" for seq, n in combos[:4]))
             st.caption("Based on recent typing mismatches. Counts are signals, not a diagnosis of keyboard ability.")
+
     paths = {}
-    for lesson in LESSONS: paths.setdefault(lesson["path"], []).append(lesson)
-    path_names = list(paths)
-    selected_path = st.selectbox("Learning path", path_names)
+    for lesson in LESSONS:
+        paths.setdefault(lesson["path"], []).append(lesson)
+    selected_path = st.selectbox("Learning path", list(paths))
+
+    # Render the selected lesson BEFORE the catalogue so it is immediately visible
+    # after clicking Open lesson, rather than appearing below every lesson card.
+    active = next((x for x in LESSONS if x["id"] == st.session_state.get("active_lesson")), None)
+    if active:
+        with st.container(border=True):
+            st.subheader(f"📖 {active['title']}")
+            st.caption(f"{active['level']} · {active['duration']} · {active['path']}")
+            if active.get("video_url"):
+                st.video(active["video_url"])
+            else:
+                st.info("Video not configured yet. The written lesson below is available; add an approved video URL to this lesson's video_url field to enable playback.")
+            st.markdown("**Lesson objective**")
+            st.write(active["objective"])
+            st.markdown("**Visual guidance / steps**")
+            for i, tip in enumerate(active["guide"], 1):
+                st.write(f"{i}. {tip}")
+            st.markdown("**Key takeaway**")
+            st.success(active["takeaway"])
+            a, b = st.columns(2)
+            if a.button("Mark lesson complete", type="primary", key=f"complete_{active['id']}"):
+                ok, msg = save_lesson_progress(active["id"], True)
+                st.success(msg) if ok else st.warning(msg)
+                st.rerun()
+            if b.button("Start recommended practice", key=f"lesson_drill_{active['id']}"):
+                drill = next((x for x in DRILLS if x["id"] == active["drill_id"]), DRILLS[0])
+                st.session_state.drill = drill
+                st.session_state.run_id = uuid.uuid4().hex[:8]
+                st.session_state.last = None
+                st.session_state.page = "Practice Arena"
+                st.rerun()
+            if st.button("Close lesson", key=f"close_lesson_{active['id']}"):
+                st.session_state.pop("active_lesson", None)
+                st.rerun()
+
+    st.markdown("### Lessons")
     lessons = sorted(paths[selected_path], key=lambda x: x["order"])
     for lesson in lessons:
         done = bool(progress.get(lesson["id"], {}).get("completed"))
@@ -291,32 +331,8 @@ def learn() -> None:
                 st.metric("Status", "Done" if done else "To do")
             if st.button("Open lesson", key=f"open_lesson_{lesson['id']}", width="stretch"):
                 st.session_state.active_lesson = lesson["id"]
-    active = next((x for x in LESSONS if x["id"] == st.session_state.get("active_lesson")), None)
-    if active:
-        st.divider()
-        st.subheader(active["title"])
-        if active.get("video_url"):
-            st.video(active["video_url"])
-        else:
-            st.info("Video not configured yet. Add your approved video URL to this lesson's `video_url` field in app.py to enable playback.")
-        st.markdown("**Lesson objective**")
-        st.write(active["objective"])
-        st.markdown("**Visual guidance / steps**")
-        for i, tip in enumerate(active["guide"], 1): st.write(f"{i}. {tip}")
-        st.markdown("**Key takeaway**")
-        st.success(active["takeaway"])
-        a, b = st.columns(2)
-        if a.button("Mark lesson complete", type="primary", key=f"complete_{active['id']}"):
-            ok, msg = save_lesson_progress(active["id"], True)
-            st.success(msg) if ok else st.warning(msg)
-            st.rerun()
-        if b.button("Start recommended practice", key=f"lesson_drill_{active['id']}"):
-            drill = next((x for x in DRILLS if x["id"] == active["drill_id"]), DRILLS[0])
-            st.session_state.drill = drill
-            st.session_state.run_id = uuid.uuid4().hex[:8]
-            st.session_state.last = None
-            st.session_state.page = "Practice Arena"
-            st.rerun()
+                st.rerun()
+
     if st.session_state.guest:
         st.caption("Guest progress is temporary. Sign in with Supabase to sync completed lessons across sessions.")
 
