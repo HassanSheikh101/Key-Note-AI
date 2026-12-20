@@ -1227,24 +1227,188 @@ def clean_name(raw: str) -> str:
 
 
 def auth_screen() -> None:
-    st.markdown('<div class="hero"><div class="eyebrow">Prompt engineering academy</div><h1>🗝️ Welcome to Key Note AI</h1>'
-                '<p>Practice smarter. Write sharper prompts. Level up your AI skills.</p></div>', unsafe_allow_html=True)
+    """Premium, high-contrast landing and authentication screen."""
+    st.markdown("""
+    <style>
+    /* Landing-only visual system */
+    .stApp:has(.knai-auth-shell) {
+        background:
+          radial-gradient(ellipse at 12% 8%, rgba(91, 82, 230, .24), transparent 34%),
+          radial-gradient(ellipse at 88% 18%, rgba(12, 181, 170, .18), transparent 32%),
+          linear-gradient(135deg, #080d1c 0%, #101a31 48%, #0b1426 100%);
+        color: #f8fafc;
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="stHeader"] {
+        background: rgba(8, 13, 28, .72);
+    }
+    .stApp:has(.knai-auth-shell) .block-container {
+        max-width: 1240px;
+        padding-top: 2.1rem;
+        padding-bottom: 3rem;
+    }
+    .knai-auth-shell {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        padding: 2rem 2.1rem 1.8rem;
+        margin: .2rem 0 1.25rem;
+        border-radius: 28px;
+        border: 1px solid rgba(184, 198, 255, .2);
+        background: linear-gradient(115deg, rgba(23, 35, 65, .94), rgba(16, 39, 58, .88));
+        box-shadow: 0 24px 70px rgba(0,0,0,.25);
+    }
+    .knai-auth-shell:before, .knai-auth-shell:after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        width: 330px; height: 330px;
+        border-radius: 50%;
+        filter: blur(3px);
+        opacity: .42;
+        pointer-events: none;
+        animation: knai-drift 13s ease-in-out infinite alternate;
+    }
+    .knai-auth-shell:before {
+        right: -95px; top: -190px;
+        background: radial-gradient(circle, #21c6b7 0%, rgba(33,198,183,0) 68%);
+    }
+    .knai-auth-shell:after {
+        left: 34%; bottom: -260px;
+        background: radial-gradient(circle, #7868ff 0%, rgba(120,104,255,0) 68%);
+        animation-delay: -5s;
+    }
+    @keyframes knai-drift {
+        from { transform: translate3d(-12px, 0, 0) scale(.92); }
+        to { transform: translate3d(22px, 18px, 0) scale(1.12); }
+    }
+    .knai-auth-brand {display:flex;align-items:center;gap:15px;margin-bottom:1.35rem}
+    .knai-auth-mark {
+        width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;
+        border-radius:16px;color:#fff;font-size:19px;font-weight:900;letter-spacing:-2px;
+        background:linear-gradient(140deg,#766cff,#18b7ad);
+        border:1px solid rgba(255,255,255,.35);
+        box-shadow:0 10px 28px rgba(70,100,230,.32), inset 0 1px 0 rgba(255,255,255,.3);
+    }
+    .knai-auth-name {font-size:1.03rem;font-weight:850;letter-spacing:.015em;color:#f8fafc}
+    .knai-auth-tag {font-size:.72rem;letter-spacing:.17em;text-transform:uppercase;color:#aab8d4;font-weight:750;margin-top:3px}
+    .knai-auth-title {font-size:clamp(2rem,4vw,3.15rem);line-height:1.08;letter-spacing:-.055em;
+        font-weight:850;color:#fff;margin:.3rem 0 .75rem}
+    .knai-auth-title span {background:linear-gradient(90deg,#a8a2ff,#69e5d6);
+        -webkit-background-clip:text;background-clip:text;color:transparent}
+    .knai-auth-lead {font-size:1.06rem;line-height:1.7;color:#d5deef;max-width:760px;margin:0}
+    .knai-auth-chiprow {display:flex;flex-wrap:wrap;gap:9px;margin-top:1.35rem}
+    .knai-auth-chip {border:1px solid rgba(194,208,255,.2);background:rgba(255,255,255,.065);
+        border-radius:999px;padding:7px 12px;color:#e4ebfa;font-size:.8rem;font-weight:650}
+    .knai-auth-feature {
+        border:1px solid rgba(180,196,230,.18);border-radius:18px;padding:16px 17px;
+        background:rgba(18,30,54,.72);margin:0 0 11px;transition:transform .2s ease,border-color .2s ease,background .2s ease;
+    }
+    .knai-auth-feature:hover {transform:translateY(-3px);border-color:rgba(112,224,216,.55);background:rgba(24,43,68,.92)}
+    .knai-auth-feature-title {font-weight:760;color:#f7f9ff;font-size:1rem;margin-bottom:4px}
+    .knai-auth-feature-copy {color:#b9c7df;font-size:.88rem;line-height:1.55}
+    .knai-auth-feature-icon {font-size:1.15rem;margin-right:8px}
+    .knai-auth-form {
+        padding:1.3rem 1.35rem 1.1rem;border:1px solid rgba(180,196,230,.22);
+        border-radius:22px;background:rgba(15,26,47,.88);
+        box-shadow:0 20px 55px rgba(0,0,0,.22);
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="column"]:has(.knai-auth-form) {
+        padding:1.15rem 1.25rem 1rem;border:1px solid rgba(180,196,230,.22);
+        border-radius:22px;background:rgba(15,26,47,.88);
+        box-shadow:0 20px 55px rgba(0,0,0,.22);
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="stWidgetLabel"] p,
+    .stApp:has(.knai-auth-shell) label,
+    .stApp:has(.knai-auth-shell) .stMarkdown p {color:#e3eaf7}
+    .stApp:has(.knai-auth-shell) input {
+        background:#101d34 !important;color:#fff !important;
+        border:1px solid #40516f !important;border-radius:11px !important;
+        min-height:46px;
+    }
+    .stApp:has(.knai-auth-shell) input:focus {
+        border-color:#6cdbd0 !important;box-shadow:0 0 0 2px rgba(108,219,208,.16) !important;
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="stButton"] button {
+        min-height:45px;border-radius:11px;font-weight:700;
+        transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="stButton"] button:hover {
+        transform:translateY(-2px);filter:brightness(1.08);
+        box-shadow:0 9px 24px rgba(25,190,177,.18);
+    }
+    .stApp:has(.knai-auth-shell) [data-testid="stRadio"] label {color:#e3eaf7 !important}
+    .stApp:has(.knai-auth-shell) [data-testid="stAlert"] {border-radius:13px}
+    .knai-auth-form-heading {font-size:1.45rem;font-weight:820;letter-spacing:-.035em;color:#fff;margin-bottom:3px}
+    .knai-auth-form-copy {font-size:.88rem;color:#b9c7df;margin-bottom:1rem}
+    .knai-auth-foot {text-align:center;color:#9eacc5;font-size:.77rem;margin-top:1rem}
+    @media (prefers-reduced-motion: reduce) {
+      .knai-auth-shell:before,.knai-auth-shell:after {animation:none}
+      .knai-auth-feature,.stApp:has(.knai-auth-shell) [data-testid="stButton"] button {transition:none}
+    }
+    @media(max-width:700px) {
+      .knai-auth-shell {padding:1.35rem 1.2rem;border-radius:20px}
+      .knai-auth-title {font-size:2.05rem}
+      .knai-auth-brand {margin-bottom:1rem}
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+    <section class="knai-auth-shell">
+      <div class="knai-auth-brand">
+        <div class="knai-auth-mark">KN</div>
+        <div>
+          <div class="knai-auth-name">KEY NOTE AI</div>
+          <div class="knai-auth-tag">Prompt engineering academy</div>
+        </div>
+      </div>
+      <div class="knai-auth-title">Think clearly.<br><span>Prompt brilliantly.</span></div>
+      <p class="knai-auth-lead">Build practical AI skills through focused lessons, hands-on challenges,
+      real-time coaching and measurable progress. Your next level starts here.</p>
+      <div class="knai-auth-chiprow">
+        <span class="knai-auth-chip">Structured learning</span>
+        <span class="knai-auth-chip">Live practice</span>
+        <span class="knai-auth-chip">AI coaching</span>
+        <span class="knai-auth-chip">Progress insights</span>
+      </div>
+    </section>
+    """, unsafe_allow_html=True)
+
     if not sb():
-        st.warning("Sign-in and global rankings need Supabase (SUPABASE_URL and SUPABASE_ANON_KEY in Secrets). "
-                   "You can continue as a guest.")
-    left, right = st.columns(2, gap="large")
+        st.warning("Sign-in and global rankings need Supabase (SUPABASE_URL and SUPABASE_ANON_KEY in Secrets). You can still explore as a guest.")
+
+    left, right = st.columns([1.05, 0.95], gap="large")
     with left:
-        st.subheader("Train like a pro")
-        st.markdown("⌨️ **Live typing arena** with on-screen keyboard and real-time WPM  \n"
-                    "📊 **BI-style dashboard** with filters and world comparison  \n"
-                    "🎮 **Animated games**: Prompt Rain and Token Squeeze  \n"
-                    "🤖 **Streaming Groq coach** that answers as it thinks")
+        st.markdown("""
+        <div class="knai-auth-feature">
+          <div class="knai-auth-feature-title"><span class="knai-auth-feature-icon">⌨</span>Practice with purpose</div>
+          <div class="knai-auth-feature-copy">Train typing accuracy, rhythm and speed with focused drills and instant feedback.</div>
+        </div>
+        <div class="knai-auth-feature">
+          <div class="knai-auth-feature-title"><span class="knai-auth-feature-icon">◈</span>Learn a better way to prompt</div>
+          <div class="knai-auth-feature-copy">Follow guided lessons and turn each concept into a practical exercise.</div>
+        </div>
+        <div class="knai-auth-feature">
+          <div class="knai-auth-feature-title"><span class="knai-auth-feature-icon">✳</span>Get an AI coach</div>
+          <div class="knai-auth-feature-copy">Improve your instructions, structure and clarity with coaching powered by Groq.</div>
+        </div>
+        <div class="knai-auth-feature">
+          <div class="knai-auth-feature-title"><span class="knai-auth-feature-icon">↗</span>See measurable progress</div>
+          <div class="knai-auth-feature-copy">Track practice results, learning milestones and your developing skills.</div>
+        </div>
+        """, unsafe_allow_html=True)
+        st.markdown('<div class="knai-auth-foot">A focused workspace for better thinking and better prompting.</div>',
+                    unsafe_allow_html=True)
+
     with right:
-        with st.container(border=True):
+        st.markdown('<div class="knai-auth-form"><div class="knai-auth-form-heading">Welcome back</div>'
+                    '<div class="knai-auth-form-copy">Sign in to continue your learning journey, or create a free account.</div>',
+                    unsafe_allow_html=True)
+        with st.container():
             mode = st.radio("Account", ["Sign in", "Create account"], horizontal=True)
-            email = st.text_input("Email")
-            password = st.text_input("Password", type="password")
-            display = clean_name(st.text_input("Display name (shown on the leaderboard)")) if mode == "Create account" else ""
+            email = st.text_input("Email", placeholder="you@example.com")
+            password = st.text_input("Password", type="password", placeholder="Enter your password")
+            display = clean_name(st.text_input("Display name", placeholder="How should we call you?")) if mode == "Create account" else ""
             if st.button(mode, type="primary", width="stretch"):
                 client = sb()
                 if not client:
@@ -1275,6 +1439,8 @@ def auth_screen() -> None:
             if st.button("Continue as guest", width="stretch"):
                 st.session_state.guest = True
                 st.rerun()
+        st.markdown('<div class="knai-auth-foot">Your progress is private to your account.</div></div>',
+                    unsafe_allow_html=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
