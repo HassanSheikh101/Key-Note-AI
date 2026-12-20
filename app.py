@@ -122,9 +122,203 @@ BRANCHES = {
     "B · Compression & Token Optimization": ["Compression & Token Trimming"],
     "C · Cadence & Production Prompting": ["Production Prompting", "Context Engineering"],
 }
-PAGES = ["Dashboard", "Practice Arena", "Games", "AI Coach", "Skill Assessment", "Analytics", "History", "Settings"]
-PAGE_ICONS = {"Dashboard": "📊", "Practice Arena": "⌨️", "Games": "🎮", "AI Coach": "🤖",
+PAGES = ["Dashboard", "Learn", "Practice Arena", "Games", "AI Coach", "Skill Assessment", "Analytics", "History", "Settings"]
+PAGE_ICONS = {"Dashboard": "📊", "Learn": "🎓", "Practice Arena": "⌨️", "Games": "🎮", "AI Coach": "🤖",
               "Skill Assessment": "🧠", "Analytics": "📈", "History": "🗂️", "Settings": "⚙️"}
+
+
+
+# Phase 2 lesson catalogue. Video URLs are intentionally supplied by the owner
+# rather than fabricated; add a real, licensed YouTube/Vimeo URL per lesson below.
+LESSONS = [
+    {"id":"typing-foundations","path":"Typing Foundations","order":1,"title":"Build a reliable home row",
+     "level":"Beginner","duration":"6–8 min","video_url":"",
+     "objective":"Learn home-row position and return to the anchor keys without looking down.",
+     "guide":["Rest the left fingers on A–S–D–F and right fingers on J–K–L–;.","Keep wrists relaxed and fingers curved.","Return to the home row after reaching for another key."],
+     "practice":"Home-row accuracy drill","drill_id":"d1","takeaway":"Accuracy and relaxed movement come before speed."},
+    {"id":"typing-rhythm","path":"Typing Foundations","order":2,"title":"Develop a steady typing rhythm",
+     "level":"Beginner","duration":"5–7 min","video_url":"",
+     "objective":"Build even keystroke timing and reduce avoidable pauses.",
+     "guide":["Type in short, relaxed bursts.","Avoid racing through familiar words and stopping at difficult ones.","Prioritize consistent accuracy over a temporary WPM spike."],
+     "practice":"Short controlled typing drill","drill_id":"d2","takeaway":"A steady rhythm produces more dependable speed."},
+    {"id":"accuracy-first","path":"Accuracy & Control","order":1,"title":"Improve accuracy before speed",
+     "level":"Beginner","duration":"7–9 min","video_url":"",
+     "objective":"Recognize common error patterns and use deliberate correction.",
+     "guide":["Look for repeated substitutions and missed characters.","Slow down slightly when accuracy falls.","Repeat a short passage until errors become less frequent."],
+     "practice":"Precision and formatting drill","drill_id":"d4","takeaway":"High accuracy makes speed sustainable."},
+    {"id":"symbols-combinations","path":"Accuracy & Control","order":2,"title":"Practice symbols and key combinations",
+     "level":"Intermediate","duration":"8–10 min","video_url":"",
+     "objective":"Improve control of punctuation, delimiters and modifier-key combinations.",
+     "guide":["Practice Shift with punctuation and uppercase letters.","Keep fingers near their home positions when using symbols.","Repeat the combinations that appear most often in your error report."],
+     "practice":"Syntax and delimiter precision","drill_id":"d8","takeaway":"Targeted repetition improves difficult key combinations."},
+    {"id":"production-flow","path":"Advanced Workflow","order":1,"title":"Type structured prompts efficiently",
+     "level":"Advanced","duration":"8–12 min","video_url":"",
+     "objective":"Type longer structured instructions with consistent accuracy.",
+     "guide":["Break the prompt into clear sections.","Use punctuation and delimiters deliberately.","Review accuracy before increasing the pace."],
+     "practice":"Production prompt challenge","drill_id":"d10","takeaway":"Structure and accuracy matter more than raw speed."},
+]
+
+
+def phase2_user_id():
+    return uid() if uid() and not st.session_state.guest else None
+
+
+def load_learning_progress() -> dict:
+    """Read durable lesson progress; guests use session state only."""
+    if "learning_progress" not in st.session_state:
+        st.session_state.learning_progress = {}
+    client, user_id = sb(), phase2_user_id()
+    if client and user_id and not st.session_state.get("learning_loaded"):
+        try:
+            rows = client.table("learning_progress").select("lesson_id,completed,completed_at").eq("user_id", user_id).execute().data or []
+            st.session_state.learning_progress = {r["lesson_id"]: r for r in rows}
+            st.session_state.learning_loaded = True
+        except Exception:
+            st.session_state.learning_loaded = True
+    return st.session_state.learning_progress
+
+
+def save_lesson_progress(lesson_id: str, completed: bool = True) -> tuple[bool, str]:
+    progress = load_learning_progress()
+    item = {"lesson_id": lesson_id, "completed": completed, "completed_at": datetime.now().isoformat(timespec="seconds") if completed else None}
+    progress[lesson_id] = item
+    client, user_id = sb(), phase2_user_id()
+    if client and user_id:
+        try:
+            client.table("learning_progress").upsert({"user_id": user_id, **item}, on_conflict="user_id,lesson_id").execute()
+            return True, "Lesson progress saved to your account."
+        except Exception as e:
+            return False, f"Saved for this session; database update failed: {str(e)[:120]}"
+    return True, "Progress saved for this session. Sign in to keep it across devices."
+
+
+def log_attempt_telemetry(result: dict) -> None:
+    """Persist aggregate error telemetry without storing the full typed text."""
+    client, user_id = sb(), phase2_user_id()
+    if not client or not user_id:
+        return
+    diff = result.get("diff", {})
+    try:
+        client.table("typing_telemetry").insert({
+            "user_id": user_id, "run_id": result.get("run_id"), "drill_title": result.get("title"),
+            "wpm": result.get("wpm", 0), "accuracy": result.get("accuracy", 0),
+            "missing_chars": diff.get("missing", "")[:120], "extra_chars": diff.get("extra", "")[:120],
+            "substitutions": diff.get("subs", [])[:10], "created_at": result.get("timestamp")
+        }).execute()
+    except Exception:
+        pass
+
+
+def weakness_report(d: pd.DataFrame) -> list:
+    """Estimate weak characters from recent attempts, including saved telemetry."""
+    counts = {}
+    records = st.session_state.history[-30:]
+    client, user_id = sb(), phase2_user_id()
+    if client and user_id:
+        try:
+            saved = (client.table("typing_telemetry").select("missing_chars,extra_chars,substitutions")
+                     .eq("user_id", user_id).order("created_at", desc=True).limit(30).execute().data or [])
+            records = records + [{"diff": {"missing": x.get("missing_chars", ""),
+                                             "extra": x.get("extra_chars", ""),
+                                             "subs": x.get("substitutions", []) or []}} for x in saved]
+        except Exception:
+            pass
+    for result in records:
+        diff = result.get("diff", {})
+        for ch in diff.get("missing", ""):
+            if not ch.isspace(): counts[ch] = counts.get(ch, 0) + 2
+        for ch in diff.get("extra", ""):
+            if not ch.isspace(): counts[ch] = counts.get(ch, 0) + 1
+        for sub in diff.get("subs", []):
+            for ch in str(sub.get("Expected", "")):
+                if not ch.isspace(): counts[ch] = counts.get(ch, 0) + 2
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:12]
+
+
+def weakness_combinations() -> list:
+    """Find repeated multi-character misses/substitutions as rough key-combo targets."""
+    counts = {}
+    records = st.session_state.history[-30:]
+    client, user_id = sb(), phase2_user_id()
+    if client and user_id:
+        try:
+            saved = (client.table("typing_telemetry").select("missing_chars,substitutions")
+                     .eq("user_id", user_id).order("created_at", desc=True).limit(30).execute().data or [])
+            records = records + [{"diff": {"missing": x.get("missing_chars", ""),
+                                             "subs": x.get("substitutions", []) or []}} for x in saved]
+        except Exception:
+            pass
+    for result in records:
+        diff = result.get("diff", {})
+        candidates = [str(diff.get("missing", ""))] + [str(x.get("Expected", "")) for x in diff.get("subs", [])]
+        for value in candidates:
+            compact = re.sub(r"\s+", "", value)
+            for size in (2, 3):
+                for i in range(max(0, len(compact) - size + 1)):
+                    combo = compact[i:i + size]
+                    if combo: counts[combo] = counts.get(combo, 0) + 1
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:6]
+
+
+def learn() -> None:
+    st.title("🎓 Learning Studio")
+    st.caption("Learn a technique, mark the lesson complete, then apply it in a focused practice drill.")
+    progress = load_learning_progress()
+    completed = sum(1 for x in progress.values() if x.get("completed"))
+    st.progress(completed / len(LESSONS), text=f"{completed} of {len(LESSONS)} lessons completed")
+    weak = weakness_report(frame())
+    combos = weakness_combinations()
+    if weak or combos:
+        with st.container(border=True):
+            st.markdown("**Your current practice focus**")
+            if weak: st.write("Weak characters: " + " · ".join(f"`{ch}` ({n})" for ch, n in weak[:6]))
+            if combos: st.write("Repeated character combinations: " + " · ".join(f"`{seq}` ({n})" for seq, n in combos[:4]))
+            st.caption("Based on recent typing mismatches. Counts are signals, not a diagnosis of keyboard ability.")
+    paths = {}
+    for lesson in LESSONS: paths.setdefault(lesson["path"], []).append(lesson)
+    path_names = list(paths)
+    selected_path = st.selectbox("Learning path", path_names)
+    lessons = sorted(paths[selected_path], key=lambda x: x["order"])
+    for lesson in lessons:
+        done = bool(progress.get(lesson["id"], {}).get("completed"))
+        with st.container(border=True):
+            left, right = st.columns([4, 1])
+            with left:
+                st.markdown(f"#### {'✅ ' if done else ''}{lesson['order']}. {lesson['title']}")
+                st.caption(f"{lesson['level']} · {lesson['duration']} · {lesson['path']}")
+                st.write(lesson["objective"])
+            with right:
+                st.metric("Status", "Done" if done else "To do")
+            if st.button("Open lesson", key=f"open_lesson_{lesson['id']}", width="stretch"):
+                st.session_state.active_lesson = lesson["id"]
+    active = next((x for x in LESSONS if x["id"] == st.session_state.get("active_lesson")), None)
+    if active:
+        st.divider()
+        st.subheader(active["title"])
+        if active.get("video_url"):
+            st.video(active["video_url"])
+        else:
+            st.info("Video not configured yet. Add your approved video URL to this lesson's `video_url` field in app.py to enable playback.")
+        st.markdown("**Lesson objective**")
+        st.write(active["objective"])
+        st.markdown("**Visual guidance / steps**")
+        for i, tip in enumerate(active["guide"], 1): st.write(f"{i}. {tip}")
+        st.markdown("**Key takeaway**")
+        st.success(active["takeaway"])
+        a, b = st.columns(2)
+        if a.button("Mark lesson complete", type="primary", key=f"complete_{active['id']}"):
+            ok, msg = save_lesson_progress(active["id"], True)
+            st.success(msg) if ok else st.warning(msg)
+            st.rerun()
+        if b.button("Start recommended practice", key=f"lesson_drill_{active['id']}"):
+            drill = next((x for x in DRILLS if x["id"] == active["drill_id"]), DRILLS[0])
+            st.session_state.drill = drill
+            st.session_state.run_id = uuid.uuid4().hex[:8]
+            st.session_state.last = None
+            st.session_state.page = "Practice Arena"
+            st.rerun()
+    if st.session_state.guest:
+        st.caption("Guest progress is temporary. Sign in with Supabase to sync completed lessons across sessions.")
 
 
 def init_state() -> None:
@@ -1411,6 +1605,11 @@ def result_card(r: dict) -> None:
         st.caption(f"Prompt quality of this drill: clarity {r['clarity']}, economy {r['economy']}, maturity {r['maturity']} ({r['maturity_level']}).")
         for issue in r["issues"]:
             st.write("• " + issue)
+        weak = weakness_report(frame())
+        if weak:
+            st.markdown("**Characters to revisit**")
+            st.write(" · ".join(f"`{ch}` ({n})" for ch, n in weak[:8]))
+            st.caption("Counts are estimated from recent missing, extra and substituted characters.")
 
 
 def practice() -> None:
@@ -1463,6 +1662,7 @@ def practice() -> None:
         try:
             r = evaluate(drill, str(res.get("typed", "")), float(res.get("elapsed", 1)), int(res.get("inserted", 0)))
             st.session_state.history.append(r)
+            log_attempt_telemetry(r)
             st.session_state.last = r
             st.session_state.publish_msg = publish_score(r)
             st.session_state.board_cache = None
@@ -1687,7 +1887,7 @@ def settings() -> None:
             st.success("Session history cleared.")
 
 
-PAGE_FUNCS = {"Dashboard": dashboard, "Practice Arena": practice, "Games": games, "AI Coach": coach,
+PAGE_FUNCS = {"Dashboard": dashboard, "Learn": learn, "Practice Arena": practice, "Games": games, "AI Coach": coach,
               "Skill Assessment": assessment, "Analytics": analytics, "History": history, "Settings": settings}
 
 
