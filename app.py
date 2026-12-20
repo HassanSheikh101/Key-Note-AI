@@ -311,8 +311,10 @@ def learn() -> None:
                 st.session_state.drill = drill
                 st.session_state.run_id = uuid.uuid4().hex[:8]
                 st.session_state.last = None
-                st.session_state.page = "Practice Arena"
-                st.rerun()
+                # Queue navigation before the sidebar radio is instantiated on rerun.
+                # Directly assigning session_state.page here causes
+                # StreamlitWidgetAlreadyInstantiatedError because the radio owns that key.
+                go_to("Practice Arena")
             if st.button("Close lesson", key=f"close_lesson_{active['id']}"):
                 st.session_state.pop("active_lesson", None)
                 st.rerun()
