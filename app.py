@@ -30,7 +30,7 @@ except ImportError:
     create_client = None
 
 APP = "Key Note AI"
-st.set_page_config(page_title=APP, page_icon="🗝️", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=APP, page_icon="🗝️", layout="wide", initial_sidebar_state="expanded")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configuration
@@ -73,8 +73,6 @@ h1,h2,h3{letter-spacing:-.01em}
 .pill.amber{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.4)}
 .pill.red{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.4)}
 .card{padding:1rem 1.1rem;border-radius:16px;border:1px solid rgba(120,130,160,.22);background:rgba(120,130,160,.06)}
-[data-testid=stSidebar]{display:none}
-[data-testid=stSidebarCollapsedControl]{display:none}
 .block-container{max-width:1540px;padding-top:.65rem;padding-bottom:3rem}
 .knai-topbar{display:flex;align-items:center;gap:.55rem;padding:.65rem .85rem;margin:0 0 1.1rem 0;
   border:1px solid rgba(120,130,160,.24);border-radius:18px;background:var(--secondary-background-color);
@@ -1080,61 +1078,60 @@ def ask_coach(text: str) -> None:
     st.session_state.chat.append({"role": "assistant", "content": answer if isinstance(answer, str) else "".join(map(str, answer))})
 
 
-def top_navigation() -> None:
-    """Responsive app-wide navigation with working grouped dropdown menus."""
+def sidebar() -> None:
+    """Left-side navigation and learner controls."""
     if st.session_state.nav_to:
         st.session_state.page = st.session_state.nav_to
         st.session_state.nav_to = None
-    brand, home, learn, practice_menu, games_btn, coach_btn, analytics_btn, profile = st.columns(
-        [1.55, .9, .85, .95, .72, .78, .85, .82], vertical_alignment="center"
-    )
-    with brand:
-        st.markdown('<div class="knai-brand">🗝️ Key Note <span>AI</span></div>', unsafe_allow_html=True)
-    with home:
-        if st.button("⌂ Dashboard", key="nav_dashboard", width="stretch", type="primary" if st.session_state.page == "Dashboard" else "secondary"):
-            go_to("Dashboard")
-    with learn:
-        with st.popover("Learn", width="stretch"):
-            st.caption("YOUR LEARNING SPACE")
-            for label, destination in [("📊 Overview", "Dashboard"), ("🧠 Skill assessment", "Skill Assessment"), ("🗂️ Learning history", "History")]:
-                if st.button(label, key=f"learn_{destination}", width="stretch"):
-                    go_to(destination)
-            st.caption("Video lessons and personalised learning paths are planned for Phase 2.")
-    with practice_menu:
-        with st.popover("Practice", width="stretch"):
-            st.caption("BUILD YOUR SKILLS")
-            for label, destination in [("⌨️ Practice Arena", "Practice Arena"), ("🎮 Games & challenges", "Games")]:
-                if st.button(label, key=f"practice_{destination}", width="stretch"):
-                    go_to(destination)
-    with games_btn:
-        if st.button("🎮 Games", key="nav_games", width="stretch", type="primary" if st.session_state.page == "Games" else "secondary"):
-            go_to("Games")
-    with coach_btn:
-        if st.button("✦ AI Coach", key="nav_coach", width="stretch", type="primary" if st.session_state.page == "AI Coach" else "secondary"):
-            go_to("AI Coach")
-    with analytics_btn:
-        if st.button("↗ Insights", key="nav_analytics", width="stretch", type="primary" if st.session_state.page == "Analytics" else "secondary"):
-            go_to("Analytics")
-    with profile:
-        with st.popover(f"👤 {username()[:10]}", width="stretch"):
-            st.markdown(f"**{username()}**")
-            st.caption("Guest session · progress is temporary" if st.session_state.guest else "Signed-in learner")
-            d = frame()
-            xp = total_xp(d)
-            st.metric("Level", 1 + xp // XP_PER_LEVEL)
-            st.metric("Total XP", xp)
-            if st.button("⚙️ Settings", key="profile_settings", width="stretch"):
-                go_to("Settings")
-            if st.button("Sign out" if st.session_state.user else "Exit guest session", key="profile_signout", width="stretch"):
-                client = sb()
-                if st.session_state.user and client:
-                    try:
-                        client.auth.sign_out()
-                    except Exception:
-                        pass
-                for k in list(st.session_state.keys()):
-                    del st.session_state[k]
-                st.rerun()
+
+    d = frame()
+    xp = total_xp(d)
+    with st.sidebar:
+        st.markdown("## 🗝️ Key Note AI")
+        st.caption(f"👋 {username()}" + (" · guest (progress is not saved)" if st.session_state.guest else ""))
+        a, b = st.columns(2)
+        a.metric("Level", 1 + xp // XP_PER_LEVEL)
+        b.metric("XP", xp)
+        st.progress((xp % XP_PER_LEVEL) / XP_PER_LEVEL)
+
+        st.markdown("#### Navigation")
+        st.radio(
+            "Navigate", PAGES, key="page",
+            format_func=lambda p: f"{PAGE_ICONS[p]}  {p}",
+            label_visibility="collapsed",
+        )
+        st.toggle(
+            "⌨️ Show each key I press", key="hud_on",
+            help="Displays every key you press in large type in front of the screen.",
+        )
+
+        if st.session_state.page != "AI Coach":
+            st.divider()
+            st.markdown("##### 💬 Quick coach")
+            if st.session_state.chat:
+                last = st.session_state.chat[-1]
+                st.caption(("You: " if last["role"] == "user" else "Coach: ") + last["content"][:260])
+            with st.form("quick_form", clear_on_submit=True):
+                q = st.text_input("Ask the coach", placeholder="Make this prompt shorter…", label_visibility="collapsed")
+                sent = st.form_submit_button("Send", width="stretch")
+            if sent and q.strip():
+                ask_coach(q)
+            if st.session_state.chat and st.button("Open full chat", width="stretch"):
+                go_to("AI Coach")
+
+        st.divider()
+        if st.button("Sign out" if st.session_state.user else "Exit guest session", width="stretch"):
+            client = sb()
+            if st.session_state.user and client:
+                try:
+                    client.auth.sign_out()
+                except Exception:
+                    pass
+            for k in list(st.session_state.keys()):
+                del st.session_state[k]
+            st.rerun()
+        st.caption(f"AI model: {st.session_state.active_model or 'auto-select'}")
+
     key_hud()
 
 
@@ -1698,7 +1695,7 @@ def main() -> None:
     if not st.session_state.user and not st.session_state.guest:
         auth_screen()
         return
-    top_navigation()
+    sidebar()
     PAGE_FUNCS.get(st.session_state.page, dashboard)()
 
 
